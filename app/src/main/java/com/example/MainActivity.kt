@@ -2964,181 +2964,127 @@ fun MonthlyTrendBarChart(transactions: List<TransactionEntity>) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Monthly Cash Flow Trends",
+                        text = "Cash Flow Trends",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Last 6 months compared",
+                        text = "Last 6 months comparison",
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                     )
                 }
                 
                 // Mode Selector Buttons
-                Row(
-                    modifier = Modifier
-                        .background(
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.padding(start = 8.dp)
                 ) {
-                    listOf("Comparison", "Income", "Expense").forEach { mode ->
-                        val isSelected = chartMode == mode
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(
-                                    if (isSelected) MaterialTheme.colorScheme.primary
-                                    else Color.Transparent
+                    Row(
+                        modifier = Modifier.padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        listOf("Comparison" to "Both", "Income" to "Income", "Expense" to "Expense").forEach { (modeKey, label) ->
+                            val isSelected = chartMode == modeKey
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(
+                                        if (isSelected) MaterialTheme.colorScheme.primary
+                                        else Color.Transparent
+                                    )
+                                    .clickable { chartMode = modeKey }
+                                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary
+                                            else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                .clickable { chartMode = mode }
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = if (mode == "Comparison") "Both" else mode,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary
-                                        else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            }
                         }
                     }
                 }
             }
 
             // Interactive Tooltip Panel
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(64.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(
-                        if (selectedMonth != null) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
-                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-                    )
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                contentAlignment = Alignment.Center
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = if (selectedMonth != null) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
+                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                if (selectedMonth != null) {
-                    val m = selectedMonth!!
-                    val net = m.income - m.expense
-                    val rate = if (m.income > 0) (net / m.income * 100) else 0.0
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // Month & Year Column
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (selectedMonth != null) {
+                        val m = selectedMonth!!
+                        val net = m.income - m.expense
+                        val rate = if (m.income > 0) (net / m.income * 100) else 0.0
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "MONTH",
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                letterSpacing = 0.5.sp
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "${m.month} ${m.year}",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                            Column {
+                                Text(
+                                    text = "${m.month} ${m.year}",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Selected Month",
+                                    fontSize = 10.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                )
+                            }
+
+                            if (chartMode == "Comparison" || chartMode == "Income") {
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(text = "Income", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFF10B981))
+                                    Text(text = formatCurrency(m.income), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF10B981))
+                                }
+                            }
+
+                            if (chartMode == "Comparison" || chartMode == "Expense") {
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(text = "Expense", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEF4444))
+                                    Text(text = formatCurrency(m.expense), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEF4444))
+                                }
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+                            ) {
+                                Text(
+                                    text = "${String.format(Locale.US, "%.0f", rate)}% saved",
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
-
-                        // Divider
-                        Box(modifier = Modifier.width(1.dp).height(24.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)))
-
-                        // Savings Rate Column
-                        Column(
-                            modifier = Modifier.weight(1.1f),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                text = "SAVINGS RATE",
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                letterSpacing = 0.5.sp
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "${String.format(Locale.US, "%.1f", rate)}%",
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-
-                        // Divider
-                        Box(modifier = Modifier.width(1.dp).height(24.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)))
-
-                        // Income Column
-                        Column(
-                            modifier = Modifier.weight(1.2f),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                text = "INCOME",
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF10B981),
-                                letterSpacing = 0.5.sp
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = formatCurrency(m.income),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Black,
-                                color = Color(0xFF10B981)
-                            )
-                        }
-
-                        // Divider
-                        Box(modifier = Modifier.width(1.dp).height(24.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)))
-
-                        // Expense Column
-                        Column(
-                            modifier = Modifier.weight(1.2f),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                text = "EXPENSE",
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFEF4444),
-                                letterSpacing = 0.5.sp
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = formatCurrency(m.expense),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Black,
-                                color = Color(0xFFEF4444)
-                            )
-                        }
+                    } else {
+                        Text(
+                            text = "💡 Tap any month's bar to inspect detailed cash flow",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                            textAlign = TextAlign.Center
+                        )
                     }
-                } else {
-                    Text(
-                        text = "💡 Tap any month's bar to inspect complete cash flow breakdown",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                        textAlign = TextAlign.Center
-                    )
                 }
             }
 
@@ -3146,21 +3092,21 @@ fun MonthlyTrendBarChart(transactions: List<TransactionEntity>) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(180.dp)
-                    .padding(top = 10.dp)
+                    .height(160.dp)
+                    .padding(top = 6.dp)
             ) {
                 // Background Grid Lines
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val lines = 4
+                    val lines = 3
                     val stepHeight = size.height / lines
                     for (i in 0..lines) {
                         val y = i * stepHeight
                         drawLine(
-                            color = Color.LightGray.copy(alpha = 0.4f),
+                            color = Color.LightGray.copy(alpha = 0.35f),
                             start = Offset(0f, y),
                             end = Offset(size.width, y),
                             strokeWidth = 1.dp.toPx(),
-                            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
+                            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
                         )
                     }
                 }
@@ -3178,13 +3124,18 @@ fun MonthlyTrendBarChart(transactions: List<TransactionEntity>) {
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+                                    else Color.Transparent
+                                )
                                 .clickable(
                                     interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                                     indication = null
                                 ) {
                                     selectedMonth = if (isSelected) null else monthTrend
                                 }
-                                .padding(horizontal = 4.dp),
+                                .padding(horizontal = 2.dp, vertical = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Bottom
                         ) {
@@ -3198,13 +3149,13 @@ fun MonthlyTrendBarChart(transactions: List<TransactionEntity>) {
                             ) {
                                 if (chartMode == "Comparison" || chartMode == "Income") {
                                     val incHeightRatio = (monthTrend.income / maxVal).toFloat()
-                                    val targetHeight = (incHeightRatio * 130 * animScale).dp
+                                    val targetHeight = (incHeightRatio * 110 * animScale).dp
                                     
                                     Box(
                                         modifier = Modifier
-                                            .width(if (chartMode == "Comparison") 12.dp else 20.dp)
-                                            .height(maxOf(targetHeight, if (monthTrend.income > 0) 6.dp else 0.dp))
-                                            .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                                            .width(if (chartMode == "Comparison") 10.dp else 16.dp)
+                                            .height(maxOf(targetHeight, if (monthTrend.income > 0) 5.dp else 0.dp))
+                                            .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
                                             .background(
                                                 Brush.verticalGradient(
                                                     colors = listOf(Color(0xFF34D399), Color(0xFF059669))
@@ -3214,18 +3165,18 @@ fun MonthlyTrendBarChart(transactions: List<TransactionEntity>) {
                                 }
                                 
                                 if (chartMode == "Comparison") {
-                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Spacer(modifier = Modifier.width(3.dp))
                                 }
                                 
                                 if (chartMode == "Comparison" || chartMode == "Expense") {
                                     val expHeightRatio = (monthTrend.expense / maxVal).toFloat()
-                                    val targetHeight = (expHeightRatio * 130 * animScale).dp
+                                    val targetHeight = (expHeightRatio * 110 * animScale).dp
                                     
                                     Box(
                                         modifier = Modifier
-                                            .width(if (chartMode == "Comparison") 12.dp else 20.dp)
-                                            .height(maxOf(targetHeight, if (monthTrend.expense > 0) 6.dp else 0.dp))
-                                            .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                                            .width(if (chartMode == "Comparison") 10.dp else 16.dp)
+                                            .height(maxOf(targetHeight, if (monthTrend.expense > 0) 5.dp else 0.dp))
+                                            .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
                                             .background(
                                                 Brush.verticalGradient(
                                                     colors = listOf(Color(0xFFFB7185), Color(0xFFE11D48))
@@ -3235,13 +3186,13 @@ fun MonthlyTrendBarChart(transactions: List<TransactionEntity>) {
                                 }
                             }
                             
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(6.dp))
                             
                             // X Axis label
                             Text(
                                 text = monthTrend.month,
                                 fontSize = 10.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
                                 color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -3249,31 +3200,51 @@ fun MonthlyTrendBarChart(transactions: List<TransactionEntity>) {
                 }
             }
 
-            // Legend indicators
+            // Dynamic Legend indicators based on selected chartMode
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF059669))
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Income", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (chartMode == "Comparison" || chartMode == "Income") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF059669))
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = if (chartMode == "Income") "Income Trend" else "Income",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
                 
-                Spacer(modifier = Modifier.width(20.dp))
+                if (chartMode == "Comparison") {
+                    Spacer(modifier = Modifier.width(20.dp))
+                }
                 
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFFE11D48))
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Expense", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (chartMode == "Comparison" || chartMode == "Expense") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFE11D48))
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = if (chartMode == "Expense") "Expense Trend" else "Expense",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
     }
