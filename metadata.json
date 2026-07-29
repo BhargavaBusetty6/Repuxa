@@ -1,0 +1,6 @@
+{
+  "name": "Rupexa: The Budgeting App",
+  "description": "Rupexa is a smart, privacy-first personal finance and budgeting app that helps you track expenses, manage budgets, monitor investments, set bill reminders, and analyze your financial health.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

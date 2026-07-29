@@ -1,0 +1,313 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg_dark"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <RelativeLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Dashboard"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:layout_alignParentLeft="true" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Rupexa Wallet"
+            android:textColor="#7986CB"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:layout_alignParentRight="true"
+            android:layout_centerVertical="true" />
+    </RelativeLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:weightSum="3"
+        android:layout_marginBottom="12dp">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@drawable/widget_bg_card"
+            android:orientation="vertical"
+            android:padding="6dp"
+            android:gravity="center"
+            android:layout_marginRight="4dp">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="BALANCE"
+                android:textColor="#B0BEC5"
+                android:textSize="8sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/widget_dash_balance"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="$0.00"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:layout_marginTop="2dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@drawable/widget_bg_card"
+            android:orientation="vertical"
+            android:padding="6dp"
+            android:gravity="center"
+            android:layout_marginLeft="2dp"
+            android:layout_marginRight="2dp">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="INCOME"
+                android:textColor="#81C784"
+                android:textSize="8sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/widget_dash_income"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="$0.00"
+                android:textColor="#81C784"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:layout_marginTop="2dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@drawable/widget_bg_card"
+            android:orientation="vertical"
+            android:padding="6dp"
+            android:gravity="center"
+            android:layout_marginLeft="4dp">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="EXPENSE"
+                android:textColor="#E57373"
+                android:textSize="8sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/widget_dash_expense"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="$0.00"
+                android:textColor="#E57373"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:layout_marginTop="2dp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Recent Transactions"
+        android:textColor="#B0BEC5"
+        android:textSize="11sp"
+        android:textStyle="bold"
+        android:layout_marginBottom="6dp" />
+
+    <LinearLayout
+        android:id="@+id/widget_tx_container"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <RelativeLayout
+            android:id="@+id/widget_tx_item_1"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:background="@drawable/widget_bg_card"
+            android:padding="6dp"
+            android:layout_marginBottom="4dp">
+
+            <ImageView
+                android:id="@+id/widget_tx_badge_1"
+                android:layout_width="4dp"
+                android:layout_height="match_parent"
+                android:background="@drawable/widget_badge_green"
+                android:layout_alignParentLeft="true"
+                android:layout_marginRight="6dp"
+                android:contentDescription="transaction type indicator" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:layout_toRightOf="@id/widget_tx_badge_1"
+                android:layout_centerVertical="true">
+                <TextView
+                    android:id="@+id/widget_tx_title_1"
+                    android:layout_width="140dp"
+                    android:layout_height="wrap_content"
+                    android:text="Salary"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:ellipsize="end"
+                    android:singleLine="true" />
+                <TextView
+                    android:id="@+id/widget_tx_cat_1"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Income"
+                    android:textColor="#90A4AE"
+                    android:textSize="8sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/widget_tx_amount_1"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="+$1,500.00"
+                android:textColor="#81C784"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:layout_alignParentRight="true"
+                android:layout_centerVertical="true" />
+        </RelativeLayout>
+
+        <RelativeLayout
+            android:id="@+id/widget_tx_item_2"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:background="@drawable/widget_bg_card"
+            android:padding="6dp"
+            android:layout_marginBottom="4dp">
+
+            <ImageView
+                android:id="@+id/widget_tx_badge_2"
+                android:layout_width="4dp"
+                android:layout_height="match_parent"
+                android:background="@drawable/widget_badge_red"
+                android:layout_alignParentLeft="true"
+                android:layout_marginRight="6dp"
+                android:contentDescription="transaction type indicator" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:layout_toRightOf="@id/widget_tx_badge_2"
+                android:layout_centerVertical="true">
+                <TextView
+                    android:id="@+id/widget_tx_title_2"
+                    android:layout_width="140dp"
+                    android:layout_height="wrap_content"
+                    android:text="Groceries"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:ellipsize="end"
+                    android:singleLine="true" />
+                <TextView
+                    android:id="@+id/widget_tx_cat_2"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Food"
+                    android:textColor="#90A4AE"
+                    android:textSize="8sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/widget_tx_amount_2"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="-$45.20"
+                android:textColor="#E57373"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:layout_alignParentRight="true"
+                android:layout_centerVertical="true" />
+        </RelativeLayout>
+
+        <RelativeLayout
+            android:id="@+id/widget_tx_item_3"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:background="@drawable/widget_bg_card"
+            android:padding="6dp">
+
+            <ImageView
+                android:id="@+id/widget_tx_badge_3"
+                android:layout_width="4dp"
+                android:layout_height="match_parent"
+                android:background="@drawable/widget_badge_red"
+                android:layout_alignParentLeft="true"
+                android:layout_marginRight="6dp"
+                android:contentDescription="transaction type indicator" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:layout_toRightOf="@id/widget_tx_badge_3"
+                android:layout_centerVertical="true">
+                <TextView
+                    android:id="@+id/widget_tx_title_3"
+                    android:layout_width="140dp"
+                    android:layout_height="wrap_content"
+                    android:text="Entertainment"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:ellipsize="end"
+                    android:singleLine="true" />
+                <TextView
+                    android:id="@+id/widget_tx_cat_3"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Utilities"
+                    android:textColor="#90A4AE"
+                    android:textSize="8sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/widget_tx_amount_3"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="-$12.00"
+                android:textColor="#E57373"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:layout_alignParentRight="true"
+                android:layout_centerVertical="true" />
+        </RelativeLayout>
+
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/widget_tx_empty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="No transactions recorded yet"
+        android:textColor="#90A4AE"
+        android:textSize="11sp"
+        android:gravity="center"
+        android:layout_marginTop="20dp"
+        android:visibility="gone" />
+
+</LinearLayout>
