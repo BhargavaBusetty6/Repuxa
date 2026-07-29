@@ -187,6 +187,24 @@ fun getCategoryColor(category: String, customCats: Map<String, String>): Color {
     return Color(0xFF64748B)
 }
 
+fun getCalendarDayDifference(targetMillis: Long): Int {
+    val targetCal = Calendar.getInstance().apply {
+        timeInMillis = targetMillis
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+    val todayCal = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+    val diffMillis = targetCal.timeInMillis - todayCal.timeInMillis
+    return (diffMillis / (1000 * 60 * 60 * 24)).toInt()
+}
+
 fun getCategoryIcon(category: String, customCats: Map<String, String>): androidx.compose.ui.graphics.vector.ImageVector {
     categoryIcons[category]?.let { return it }
     val details = customCats[category] ?: return Icons.Default.Star
@@ -492,7 +510,7 @@ fun MainScreen(viewModel: ExpenseViewModel) {
                 }
 
                 // Lead days advance notification
-                val dueDays = ((rem.dueDate - System.currentTimeMillis()) / (1000 * 60 * 60 * 24)).toInt()
+                val dueDays = getCalendarDayDifference(rem.dueDate)
                 if (dueDays in 1..leadDays) {
                     val notifKey = "notified_reminder_${rem.id}_$dueDays"
                     val alreadyNotified = settingsPrefs.getBoolean(notifKey, false)
@@ -544,6 +562,33 @@ fun MainScreen(viewModel: ExpenseViewModel) {
                             text = "EMI payment of ₹${emi.emiAmount} is due today! Tap to view details."
                         )
                         settingsPrefs.edit().putBoolean(emi10amKey, true).apply()
+                    }
+                }
+
+                val emiDueDays = getCalendarDayDifference(emi.nextDueDate)
+                if (emiDueDays in 1..leadDays) {
+                    val emiNotifKey = "notified_emi_${emi.id}_$emiDueDays"
+                    val alreadyNotified = settingsPrefs.getBoolean(emiNotifKey, false)
+                    if (!alreadyNotified) {
+                        NotificationHelper.showNotification(
+                            context = context,
+                            id = emi.id.hashCode() + 25000,
+                            title = "Upcoming EMI Notice: ${emi.loanName}",
+                            text = "EMI payment of ₹${emi.emiAmount} is due in $emiDueDays day(s)!"
+                        )
+                        settingsPrefs.edit().putBoolean(emiNotifKey, true).apply()
+                    }
+                } else if (emiDueDays < 0) {
+                    val emiNotifKey = "notified_emi_overdue_${emi.id}"
+                    val alreadyNotified = settingsPrefs.getBoolean(emiNotifKey, false)
+                    if (!alreadyNotified) {
+                        NotificationHelper.showNotification(
+                            context = context,
+                            id = emi.id.hashCode() + 30000,
+                            title = "Overdue EMI Alert: ${emi.loanName}",
+                            text = "EMI payment of ₹${emi.emiAmount} is overdue by ${-emiDueDays} day(s)!"
+                        )
+                        settingsPrefs.edit().putBoolean(emiNotifKey, true).apply()
                     }
                 }
             }
@@ -966,40 +1011,195 @@ fun MainScreen(viewModel: ExpenseViewModel) {
     )
 }
 
+enum class InboxCategoryFilter { ALL, BILLS_EMIS, SYSTEM }
+
+data class InboxNotificationItem(
+    val id: String,
+    val title: String,
+    val message: String,
+    val categoryFilter: InboxCategoryFilter,
+    val badgeLabel: String,
+    val badgeColor: Color,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val isOverdue: Boolean,
+    val isUrgent: Boolean,
+    val reminderEntity: com.example.data.entity.ReminderEntity? = null,
+    val emiEntity: com.example.data.entity.EmiEntity? = null
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RupexaAppBar(activeTab: ScreenTab, viewModel: ExpenseViewModel, onMenuClick: (() -> Unit)? = null) {
+    val context = LocalContext.current
     val reminders by viewModel.allReminders.collectAsStateWithLifecycle()
     val emis by viewModel.allEmis.collectAsStateWithLifecycle()
     val localBackups by viewModel.localBackups.collectAsStateWithLifecycle()
     
-    val notifications = remember(reminders, emis, localBackups) {
-        val list = mutableListOf<String>()
+    val settingsPrefs = remember { context.getSharedPreferences("rupexa_settings", android.content.Context.MODE_PRIVATE) }
+    var dismissedNotifIds by remember {
+        mutableStateOf(settingsPrefs.getStringSet("dismissed_notif_ids", emptySet()) ?: emptySet())
+    }
+
+    val allInboxItems = remember(reminders, emis, localBackups) {
+        val list = mutableListOf<InboxNotificationItem>()
+        
+        // Reminders
         reminders.filter { !it.isPaid }.forEach { rem ->
-            val dueDays = ((rem.dueDate - System.currentTimeMillis()) / (1000 * 60 * 60 * 24)).toInt()
-            if (dueDays in 0..5) {
-                list.add("Reminder: '${rem.title}' of ₹${rem.amount} is due in ${dueDays} days!")
-            } else if (dueDays < 0) {
-                list.add("Overdue Alert: '${rem.title}' of ₹${rem.amount} was due ${-dueDays} days ago!")
+            val diffDays = getCalendarDayDifference(rem.dueDate)
+            if (diffDays < 0) {
+                val days = -diffDays
+                list.add(
+                    InboxNotificationItem(
+                        id = "rem_overdue_${rem.id}",
+                        title = "Overdue Bill: ${rem.title}",
+                        message = "Amount of ₹${rem.amount} was due $days day${if (days > 1) "s" else ""} ago!",
+                        categoryFilter = InboxCategoryFilter.BILLS_EMIS,
+                        badgeLabel = "OVERDUE",
+                        badgeColor = Color(0xFFEF4444),
+                        icon = Icons.Default.Warning,
+                        isOverdue = true,
+                        isUrgent = true,
+                        reminderEntity = rem
+                    )
+                )
+            } else if (diffDays <= 15) {
+                val dueStr = if (diffDays == 0) "is due today!" else if (diffDays == 1) "is due tomorrow!" else "is due in $diffDays days."
+                list.add(
+                    InboxNotificationItem(
+                        id = "rem_${rem.id}_$diffDays",
+                        title = "Bill Reminder: ${rem.title}",
+                        message = "Amount of ₹${rem.amount} $dueStr",
+                        categoryFilter = InboxCategoryFilter.BILLS_EMIS,
+                        badgeLabel = if (diffDays == 0) "DUE TODAY" else "UPCOMING",
+                        badgeColor = if (diffDays == 0) Color(0xFFF59E0B) else Color(0xFF3B82F6),
+                        icon = Icons.Default.Notifications,
+                        isOverdue = false,
+                        isUrgent = diffDays <= 1,
+                        reminderEntity = rem
+                    )
+                )
             }
         }
+        
+        // EMIs
         emis.forEach { emi ->
-            val dueDays = ((emi.nextDueDate - System.currentTimeMillis()) / (1000 * 60 * 60 * 24)).toInt()
-            if (dueDays in 0..15) {
-                list.add("EMI Notice: '${emi.loanName}' payment of ₹${emi.emiAmount} is upcoming in $dueDays days.")
+            val diffDays = getCalendarDayDifference(emi.nextDueDate)
+            if (diffDays < 0) {
+                val days = -diffDays
+                list.add(
+                    InboxNotificationItem(
+                        id = "emi_overdue_${emi.id}",
+                        title = "Overdue EMI: ${emi.loanName}",
+                        message = "Installment of ₹${emi.emiAmount} is overdue by $days day${if (days > 1) "s" else ""}!",
+                        categoryFilter = InboxCategoryFilter.BILLS_EMIS,
+                        badgeLabel = "OVERDUE",
+                        badgeColor = Color(0xFFEF4444),
+                        icon = Icons.Default.Warning,
+                        isOverdue = true,
+                        isUrgent = true,
+                        emiEntity = emi
+                    )
+                )
+            } else if (diffDays <= 30) {
+                val dueStr = if (diffDays == 0) "is due today!" else if (diffDays == 1) "is due tomorrow!" else "is upcoming in $diffDays days."
+                list.add(
+                    InboxNotificationItem(
+                        id = "emi_${emi.id}_$diffDays",
+                        title = "EMI Notice: ${emi.loanName}",
+                        message = "Payment of ₹${emi.emiAmount} $dueStr",
+                        categoryFilter = InboxCategoryFilter.BILLS_EMIS,
+                        badgeLabel = if (diffDays == 0) "DUE TODAY" else "EMI",
+                        badgeColor = if (diffDays == 0) Color(0xFFF59E0B) else Color(0xFF8B5CF6),
+                        icon = Icons.Default.Refresh,
+                        isOverdue = false,
+                        isUrgent = diffDays <= 1,
+                        emiEntity = emi
+                    )
+                )
             }
         }
+
+        // Local Backups
         if (localBackups.isEmpty()) {
-            list.add("Security: Generate your first encrypted local backup on your phone storage to avoid data loss.")
+            list.add(
+                InboxNotificationItem(
+                    id = "backup_security_warning",
+                    title = "Security Recommendation",
+                    message = "Generate your first encrypted local backup in Settings to protect your financial records.",
+                    categoryFilter = InboxCategoryFilter.SYSTEM,
+                    badgeLabel = "ADVISORY",
+                    badgeColor = Color(0xFFF59E0B),
+                    icon = Icons.Default.Info,
+                    isOverdue = false,
+                    isUrgent = false
+                )
+            )
         } else {
-            list.add("Security: ${localBackups.size} local encrypted backup archives found on phone storage.")
+            list.add(
+                InboxNotificationItem(
+                    id = "backup_security_ok",
+                    title = "Storage Security",
+                    message = "${localBackups.size} encrypted local backup archive(s) present on phone storage.",
+                    categoryFilter = InboxCategoryFilter.SYSTEM,
+                    badgeLabel = "PROTECTED",
+                    badgeColor = Color(0xFF10B981),
+                    icon = Icons.Default.CheckCircle,
+                    isOverdue = false,
+                    isUrgent = false
+                )
+            )
         }
-        list.add("Admin: Notification system successfully connected.")
+
+        // System status
+        list.add(
+            InboxNotificationItem(
+                id = "sys_notif_channel",
+                title = "Notification Engine Connected",
+                message = "Local background alarms for daily expense reminders (10:00 PM) & bill alerts (10:00 AM) are active.",
+                categoryFilter = InboxCategoryFilter.SYSTEM,
+                badgeLabel = "ACTIVE",
+                badgeColor = Color(0xFF10B981),
+                icon = Icons.Default.CheckCircle,
+                isOverdue = false,
+                isUrgent = false
+            )
+        )
+
         list
     }
- 
+
+    val activeInboxItems = remember(allInboxItems, dismissedNotifIds) {
+        allInboxItems.filter { it.id !in dismissedNotifIds }
+    }
+
+    var selectedFilter by remember { mutableStateOf(InboxCategoryFilter.ALL) }
     var showNotifDialog by remember { mutableStateOf(false) }
- 
+
+    val filteredItems = remember(activeInboxItems, selectedFilter) {
+        when (selectedFilter) {
+            InboxCategoryFilter.ALL -> activeInboxItems
+            InboxCategoryFilter.BILLS_EMIS -> activeInboxItems.filter { it.categoryFilter == InboxCategoryFilter.BILLS_EMIS }
+            InboxCategoryFilter.SYSTEM -> activeInboxItems.filter { it.categoryFilter == InboxCategoryFilter.SYSTEM }
+        }
+    }
+
+    fun dismissSingle(id: String) {
+        val newSet = dismissedNotifIds + id
+        dismissedNotifIds = newSet
+        settingsPrefs.edit().putStringSet("dismissed_notif_ids", newSet).apply()
+    }
+
+    fun dismissAllActive() {
+        val newSet = dismissedNotifIds + activeInboxItems.map { it.id }
+        dismissedNotifIds = newSet
+        settingsPrefs.edit().putStringSet("dismissed_notif_ids", newSet).apply()
+    }
+
+    fun resetDismissed() {
+        dismissedNotifIds = emptySet()
+        settingsPrefs.edit().remove("dismissed_notif_ids").apply()
+    }
+
     CenterAlignedTopAppBar(
         colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
             containerColor = MaterialTheme.colorScheme.surface,
@@ -1063,21 +1263,31 @@ fun RupexaAppBar(activeTab: ScreenTab, viewModel: ExpenseViewModel, onMenuClick:
             }
         },
         actions = {
-            IconButton(onClick = { showNotifDialog = true }) {
-                Box {
+            IconButton(
+                onClick = { showNotifDialog = true },
+                modifier = Modifier.testTag("inbox_notifications_button")
+            ) {
+                Box(contentAlignment = Alignment.TopEnd) {
                     Icon(
                         imageVector = Icons.Default.Notifications,
                         contentDescription = "Notifications view icon",
                         tint = MaterialTheme.colorScheme.primary
                     )
-                    if (notifications.size > 1) {
+                    if (activeInboxItems.isNotEmpty()) {
                         Box(
                             modifier = Modifier
-                                .size(10.dp)
+                                .offset(x = 6.dp, y = (-2).dp)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.error)
-                                .align(Alignment.TopEnd)
-                        )
+                                .padding(horizontal = 4.dp, vertical = 1.dp)
+                        ) {
+                            Text(
+                                text = if (activeInboxItems.size > 9) "9+" else activeInboxItems.size.toString(),
+                                color = Color.White,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
                     }
                 }
             }
@@ -1093,25 +1303,43 @@ fun RupexaAppBar(activeTab: ScreenTab, viewModel: ExpenseViewModel, onMenuClick:
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(12.dp),
                 elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
             ) {
                 Column(
                     modifier = Modifier
-                        .padding(24.dp)
+                        .padding(20.dp)
                         .fillMaxWidth()
                 ) {
+                    // Title Bar
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Inbox Notifications",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "Inbox Notifications",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            if (activeInboxItems.isNotEmpty()) {
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primaryContainer
+                                ) {
+                                    Text(
+                                        text = "${activeInboxItems.size}",
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
                         IconButton(onClick = { showNotifDialog = false }) {
                             Icon(
                                 imageVector = Icons.Default.Close,
@@ -1119,63 +1347,221 @@ fun RupexaAppBar(activeTab: ScreenTab, viewModel: ExpenseViewModel, onMenuClick:
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(16.dp))
-                    
-                    if (notifications.isEmpty()) {
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Category Filter Chips
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = selectedFilter == InboxCategoryFilter.ALL,
+                            onClick = { selectedFilter = InboxCategoryFilter.ALL },
+                            label = { Text("All (${activeInboxItems.size})", fontSize = 11.sp) }
+                        )
+                        FilterChip(
+                            selected = selectedFilter == InboxCategoryFilter.BILLS_EMIS,
+                            onClick = { selectedFilter = InboxCategoryFilter.BILLS_EMIS },
+                            label = { Text("Bills & EMIs", fontSize = 11.sp) }
+                        )
+                        FilterChip(
+                            selected = selectedFilter == InboxCategoryFilter.SYSTEM,
+                            onClick = { selectedFilter = InboxCategoryFilter.SYSTEM },
+                            label = { Text("System", fontSize = 11.sp) }
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    if (filteredItems.isEmpty()) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(120.dp),
+                                .height(160.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("No new notification alerts found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+                                    modifier = Modifier.size(36.dp)
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = if (activeInboxItems.isEmpty()) "You're all caught up! No active alerts." else "No notification alerts in this category.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                                if (dismissedNotifIds.isNotEmpty() && activeInboxItems.isEmpty()) {
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    TextButton(onClick = { resetDismissed() }) {
+                                        Text("Restore Dismissed Alerts", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
                         }
                     } else {
                         LazyColumn(
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier
-                                .heightIn(max = 280.dp)
+                                .heightIn(max = 340.dp)
                                 .fillMaxWidth()
                         ) {
-                            items(notifications) { msg ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(
-                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f),
-                                            shape = RoundedCornerShape(12.dp)
-                                        )
-                                        .padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                            items(filteredItems, key = { it.id }) { item ->
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (item.isOverdue) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f)
+                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (item.isOverdue) MaterialTheme.colorScheme.error.copy(alpha = 0.3f)
+                                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    val isOverdue = msg.startsWith("Overdue Alert")
-                                    val isRem = msg.startsWith("Reminder") || msg.startsWith("EMI")
-                                    Icon(
-                                        imageVector = if (isOverdue) Icons.Default.Warning else if (isRem) Icons.Default.Notifications else Icons.Default.Info,
-                                        contentDescription = "Alert status icon",
-                                        tint = if (isOverdue) MaterialTheme.colorScheme.error else if (isRem) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Text(
-                                        text = msg,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        lineHeight = 16.sp,
-                                        modifier = Modifier.weight(1f)
-                                    )
+                                    Column(modifier = Modifier.padding(12.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Icon(
+                                                    imageVector = item.icon,
+                                                    contentDescription = null,
+                                                    tint = item.badgeColor,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text(
+                                                    text = item.title,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 13.sp,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(6.dp),
+                                                    color = item.badgeColor.copy(alpha = 0.15f)
+                                                ) {
+                                                    Text(
+                                                        text = item.badgeLabel,
+                                                        fontSize = 9.sp,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        color = item.badgeColor,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                IconButton(
+                                                    onClick = { dismissSingle(item.id) },
+                                                    modifier = Modifier.size(24.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Close,
+                                                        contentDescription = "Dismiss item",
+                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier.size(14.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Text(
+                                            text = item.message,
+                                            fontSize = 12.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            lineHeight = 16.sp
+                                        )
+
+                                        // Action buttons for bill / EMI
+                                        if (item.reminderEntity != null || item.emiEntity != null) {
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.End
+                                            ) {
+                                                if (item.reminderEntity != null) {
+                                                    val rem = item.reminderEntity
+                                                    Button(
+                                                        onClick = {
+                                                            viewModel.payReminder(rem)
+                                                            dismissSingle(item.id)
+                                                            Toast.makeText(context, "Marked '${rem.title}' as paid!", Toast.LENGTH_SHORT).show()
+                                                        },
+                                                        shape = RoundedCornerShape(8.dp),
+                                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                                        modifier = Modifier.height(28.dp)
+                                                    ) {
+                                                        Text("Pay Now (₹${rem.amount.toLong()})", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                                    }
+                                                } else if (item.emiEntity != null) {
+                                                    val emi = item.emiEntity
+                                                    Button(
+                                                        onClick = {
+                                                            viewModel.payEmi(emi)
+                                                            dismissSingle(item.id)
+                                                            Toast.makeText(context, "Recorded EMI payment for '${emi.loanName}'!", Toast.LENGTH_SHORT).show()
+                                                        },
+                                                        shape = RoundedCornerShape(8.dp),
+                                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                                        modifier = Modifier.height(28.dp)
+                                                    ) {
+                                                        Text("Pay EMI (₹${emi.emiAmount.toLong()})", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
+
                     Spacer(modifier = Modifier.height(16.dp))
-                    Button(
-                        onClick = { showNotifDialog = false },
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.align(Alignment.End)
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Dismiss All")
+                        if (dismissedNotifIds.isNotEmpty()) {
+                            TextButton(onClick = { resetDismissed() }) {
+                                Text("Reset Inbox", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                            }
+                        } else {
+                            Spacer(modifier = Modifier.width(1.dp))
+                        }
+
+                        if (activeInboxItems.isNotEmpty()) {
+                            Button(
+                                onClick = {
+                                    dismissAllActive()
+                                    showNotifDialog = false
+                                    Toast.makeText(context, "All inbox notifications dismissed", Toast.LENGTH_SHORT).show()
+                                },
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text("Dismiss All", fontSize = 12.sp)
+                            }
+                        } else {
+                            Button(
+                                onClick = { showNotifDialog = false },
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text("Close", fontSize = 12.sp)
+                            }
+                        }
                     }
                 }
             }
