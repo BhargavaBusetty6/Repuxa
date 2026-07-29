@@ -4605,19 +4605,6 @@ fun BudgetsTab(
                                             verticalAlignment = Alignment.CenterVertically,
                                             modifier = Modifier.weight(1f)
                                         ) {
-                                            Surface(
-                                                shape = RoundedCornerShape(6.dp),
-                                                color = Color(0xFFE0E7FF),
-                                                modifier = Modifier.padding(end = 8.dp)
-                                            ) {
-                                                Text(
-                                                    text = emi.bankName,
-                                                    color = Color(0xFF4F46E5),
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                                )
-                                            }
                                             Text(
                                                 text = emi.loanName,
                                                 fontWeight = FontWeight.Bold,
@@ -4719,30 +4706,7 @@ fun BudgetsTab(
                                         // Divider
                                         Box(modifier = Modifier.width(1.dp).height(24.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)))
 
-                                        // Column 3: Interest
-                                        Column(
-                                            modifier = Modifier.weight(1f),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.Center
-                                        ) {
-                                            Text(
-                                                text = "INTEREST",
-                                                fontSize = 8.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                                letterSpacing = 0.5.sp
-                                            )
-                                            Spacer(modifier = Modifier.height(4.dp))
-                                            Text(
-                                                text = "${emi.interestRate}%",
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                        }
 
-                                        // Divider
-                                        Box(modifier = Modifier.width(1.dp).height(24.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)))
 
                                         // Column 4: Due Date
                                         Column(
@@ -5453,7 +5417,7 @@ fun BudgetsTab(
                         value = newEmiLoanName,
                         onValueChange = { newEmiLoanName = it },
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Loan Title (e.g. SBI Car Loan)") },
+                        label = { Text("Loan Title (e.g. Car Loan)") },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp)
                     )
@@ -5492,27 +5456,7 @@ fun BudgetsTab(
                     }
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedTextField(
-                            value = newEmiInterest,
-                            onValueChange = { newEmiInterest = it },
-                            modifier = Modifier.weight(1f),
-                            label = { Text("Interest Rate (%)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                        OutlinedTextField(
-                            value = newEmiBank,
-                            onValueChange = { newEmiBank = it },
-                            modifier = Modifier.weight(1f),
-                            label = { Text("Bank Symbol (e.g. HDFC)") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                    }
 
-                    Spacer(modifier = Modifier.height(10.dp))
 
                     val emiDueFormatter = remember { SimpleDateFormat("MMMM dd, yyyy", Locale.getDefault()) }
                     val displayEmiDueDate = emiDueFormatter.format(Date(newEmiDueDate))
