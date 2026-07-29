@@ -53,6 +53,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -6181,6 +6183,10 @@ fun AddTransactionDialog(
     var selectedCategory by remember { mutableStateOf("Food") }
     var notesText by remember { mutableStateOf("") }
     var selectedTimestamp by remember { mutableStateOf(System.currentTimeMillis()) }
+
+    var isCategorizing by remember { mutableStateOf(false) }
+    var aiSuggestedCategory by remember { mutableStateOf<String?>(null) }
+    val coroutineScope = rememberCoroutineScope()
     
     var expressionValue by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue("")) }
     val expression = expressionValue.text
@@ -6361,6 +6367,20 @@ fun AddTransactionDialog(
             selectedCategory = "Transfer"
         } else {
             selectedCategory = categoriesList.firstOrNull() ?: "Others"
+        }
+    }
+
+    // Gemini API Auto-Categorization when typing notes
+    LaunchedEffect(notesText, selectedType) {
+        if (selectedType == "EXPENSE" && notesText.trim().length >= 3) {
+            delay(600)
+            isCategorizing = true
+            val suggested = com.example.api.GeminiService.categorizeExpense(notesText, categoriesList)
+            if (suggested != null) {
+                selectedCategory = suggested
+                aiSuggestedCategory = suggested
+            }
+            isCategorizing = false
         }
     }
 
@@ -6584,18 +6604,99 @@ fun AddTransactionDialog(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // NOTES TEXTAREA FIELD
-                OutlinedTextField(
-                    value = notesText,
-                    onValueChange = { notesText = it },
-                    label = { Text("Notes / Description") },
-                    placeholder = { Text("E.g. Lunch at McD, Uber ride, UPI transfer...") },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    minLines = 2,
-                    maxLines = 3,
-                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp)
-                )
+                // NOTES TEXTAREA FIELD WITH GEMINI AI AUTO-CATEGORIZATION
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Notes / Description",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (selectedType == "EXPENSE") {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                                modifier = Modifier.clickable {
+                                    if (notesText.isNotBlank()) {
+                                        coroutineScope.launch {
+                                            isCategorizing = true
+                                            val suggested = com.example.api.GeminiService.categorizeExpense(notesText, categoriesList)
+                                            if (suggested != null) {
+                                                selectedCategory = suggested
+                                                aiSuggestedCategory = suggested
+                                            }
+                                            isCategorizing = false
+                                        }
+                                    }
+                                }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (isCategorizing) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(10.dp),
+                                            strokeWidth = 1.5.dp,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = "Analyzing...",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    } else if (aiSuggestedCategory != null) {
+                                        Icon(
+                                            imageVector = Icons.Default.Star,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(11.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(3.dp))
+                                        Text(
+                                            text = "AI: $aiSuggestedCategory",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.Star,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(11.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(3.dp))
+                                        Text(
+                                            text = "✨ AI Categorize",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    OutlinedTextField(
+                        value = notesText,
+                        onValueChange = { notesText = it },
+                        placeholder = { Text("E.g. Lunch at McD, Uber ride, Electricity bill...") },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        minLines = 2,
+                        maxLines = 3,
+                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp)
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -11627,6 +11728,10 @@ fun EditTransactionDialog(
     var selectedCategory by remember { mutableStateOf(transaction.category) }
     var notesText by remember { mutableStateOf(transaction.description) }
     var selectedTimestamp by remember { mutableStateOf(transaction.timestamp) }
+
+    var isCategorizing by remember { mutableStateOf(false) }
+    var aiSuggestedCategory by remember { mutableStateOf<String?>(null) }
+    val coroutineScope = rememberCoroutineScope()
     
     val initialAmountStr = if (transaction.amount % 1.0 == 0.0) {
         transaction.amount.toLong().toString()
@@ -11817,6 +11922,20 @@ fun EditTransactionDialog(
             selectedCategory = "Transfer"
         } else {
             selectedCategory = categoriesList.firstOrNull() ?: "Others"
+        }
+    }
+
+    // Gemini API Auto-Categorization when typing notes in Edit dialog
+    LaunchedEffect(notesText, selectedType) {
+        if (selectedType == "EXPENSE" && notesText.trim().length >= 3 && notesText != transaction.description) {
+            delay(600)
+            isCategorizing = true
+            val suggested = com.example.api.GeminiService.categorizeExpense(notesText, categoriesList)
+            if (suggested != null) {
+                selectedCategory = suggested
+                aiSuggestedCategory = suggested
+            }
+            isCategorizing = false
         }
     }
 
@@ -12040,18 +12159,99 @@ fun EditTransactionDialog(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // NOTES TEXTAREA FIELD
-                OutlinedTextField(
-                    value = notesText,
-                    onValueChange = { notesText = it },
-                    label = { Text("Notes / Description") },
-                    placeholder = { Text("E.g. Lunch at McD, Uber ride, UPI transfer...") },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    minLines = 2,
-                    maxLines = 3,
-                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp)
-                )
+                // NOTES TEXTAREA FIELD WITH GEMINI AI AUTO-CATEGORIZATION
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Notes / Description",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (selectedType == "EXPENSE") {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                                modifier = Modifier.clickable {
+                                    if (notesText.isNotBlank()) {
+                                        coroutineScope.launch {
+                                            isCategorizing = true
+                                            val suggested = com.example.api.GeminiService.categorizeExpense(notesText, categoriesList)
+                                            if (suggested != null) {
+                                                selectedCategory = suggested
+                                                aiSuggestedCategory = suggested
+                                            }
+                                            isCategorizing = false
+                                        }
+                                    }
+                                }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (isCategorizing) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(10.dp),
+                                            strokeWidth = 1.5.dp,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = "Analyzing...",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    } else if (aiSuggestedCategory != null) {
+                                        Icon(
+                                            imageVector = Icons.Default.Star,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(11.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(3.dp))
+                                        Text(
+                                            text = "AI: $aiSuggestedCategory",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.Star,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(11.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(3.dp))
+                                        Text(
+                                            text = "✨ AI Categorize",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    OutlinedTextField(
+                        value = notesText,
+                        onValueChange = { notesText = it },
+                        placeholder = { Text("E.g. Lunch at McD, Uber ride, Electricity bill...") },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        minLines = 2,
+                        maxLines = 3,
+                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp)
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(16.dp))
 

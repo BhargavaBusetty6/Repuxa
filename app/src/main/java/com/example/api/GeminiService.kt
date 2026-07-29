@@ -93,6 +93,87 @@ object GeminiService {
         }
     }
 
+    suspend fun categorizeExpense(
+        description: String,
+        availableCategories: List<String>
+    ): String? = withContext(Dispatchers.IO) {
+        if (description.isBlank()) return@withContext null
+
+        val apiKey = try {
+            BuildConfig.GEMINI_API_KEY
+        } catch (e: Exception) {
+            ""
+        }
+
+        if (apiKey.isEmpty() || apiKey == "MY_GEMINI_API_KEY") {
+            return@withContext fallbackCategorize(description, availableCategories)
+        }
+
+        val categoriesList = availableCategories.joinToString(", ")
+        val prompt = """
+            You are an expense categorization assistant for a personal budget tracking app.
+            Analyze the following expense description/notes: "$description"
+            
+            Select the single best matching category from this list of available categories:
+            [$categoriesList]
+            
+            Respond strictly with ONLY the chosen category name as plain text without quotes, punctuation, or extra words.
+        """.trimIndent()
+
+        val mediaType = "application/json; charset=utf-8".toMediaType()
+        val escapedPrompt = escapeJsonString(prompt)
+        val payload = """
+            {
+              "contents": [{
+                "parts": [{
+                  "text": $escapedPrompt
+                }]
+              }]
+            }
+        """.trimIndent()
+
+        val requestBody = payload.toRequestBody(mediaType)
+        val request = Request.Builder()
+            .url("$BASE_URL?key=$apiKey")
+            .post(requestBody)
+            .build()
+
+        try {
+            val response = okHttpClient.newCall(request).execute()
+            val responseBody = response.body?.string()
+            if (response.isSuccessful && responseBody != null) {
+                val resultText = parseGeminiResponse(responseBody).trim()
+                val clean = resultText.removeSurrounding("\"").removeSurrounding("'").trim()
+                val match = availableCategories.firstOrNull { it.equals(clean, ignoreCase = true) }
+                match ?: fallbackCategorize(description, availableCategories)
+            } else {
+                fallbackCategorize(description, availableCategories)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Exception during AI categorization call", e)
+            fallbackCategorize(description, availableCategories)
+        }
+    }
+
+    private fun fallbackCategorize(description: String, categories: List<String>): String? {
+        val lower = description.lowercase()
+        val keywordsMap = mapOf(
+            "Food" to listOf("mcd", "burger", "pizza", "starbucks", "coffee", "restaurant", "food", "lunch", "dinner", "breakfast", "swiggy", "zomato", "cafe", "grocery", "dosa", "snack", "biryani", "tea", "chai", "kfc", "dominos"),
+            "Transport" to listOf("uber", "ola", "cab", "taxi", "metro", "bus", "fuel", "petrol", "diesel", "flight", "auto", "train", "parking", "toll", "rapido"),
+            "Bills" to listOf("electricity", "water", "wifi", "internet", "recharge", "mobile", "bill", "broadband", "gas", "utility", "utilities", "airtel", "jio", "vi"),
+            "Shopping" to listOf("amazon", "flipkart", "clothes", "shoes", "mall", "myntra", "store", "meesho", "zara", "shirt", "pant"),
+            "Health" to listOf("pharmacy", "doctor", "hospital", "medicine", "clinic", "lab", "apollo", "medplus", "test"),
+            "Entertainment" to listOf("movie", "netflix", "cinema", "spotify", "game", "concert", "prime", "hotstar", "pvr", "inox")
+        )
+        for ((catName, keywords) in keywordsMap) {
+            if (keywords.any { lower.contains(it) }) {
+                val matched = categories.firstOrNull { it.equals(catName, ignoreCase = true) }
+                if (matched != null) return matched
+            }
+        }
+        return null
+    }
+
     private fun escapeJsonString(string: String): String {
         return moshi.adapter(String::class.java).toJson(string)
     }
